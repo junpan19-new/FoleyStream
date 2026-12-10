@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="FoleyStream is a chunk-level causal video-to-audio model that generates synchronized Foley sound for streaming and long videos in real time, and plugs into causal video world models."
+    />
+    <meta name="theme-color" content="#0f1115" />
+    <script src="theme.js"></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="FoleyStream: Real-Time Streaming Audio Generation for Long Videos" />
+    <meta
+      property="og:description"
+      content="Causal, chunk-by-chunk Foley that keeps pace with streaming video. Lowest DeSync, highest IB-Score and MOS on 30–60 s videos."
+    />
+    <meta property="og:image" content="assets/posters/street-fight.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>FoleyStream: Real-Time Streaming Audio Generation for Long Videos</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23140b24'/%3E%3Cg fill='%23f6826a'%3E%3Crect x='6' y='12' width='3' height='8' rx='1.5'/%3E%3Crect x='11' y='7' width='3' height='18' rx='1.5'/%3E%3Crect x='16' y='10' width='3' height='12' rx='1.5'/%3E%3Crect x='21' y='5' width='3' height='22' rx='1.5'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-paper" viewBox="0 0 24 24">
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+        <path d="M14 3v5h5M9 13h6M9 17h6" />
+      </symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5" /></symbol>
+      <symbol id="i-quote" viewBox="0 0 24 24">
+        <path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></symbol>
+      <symbol id="i-replay" viewBox="0 0 24 24">
+        <path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />
+      </symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24">
+        <path d="M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+      </symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24">
+        <path d="M4 10v4h4l5 4V6L8 10zM17 9.5l5 5M22 9.5l-5 5" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </symbol>
+      <symbol id="i-film" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4" />
+      </symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+    </svg>
+
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="topbar" id="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top" aria-label="FoleyStream, back to top">
+          <span class="eq eq-sm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="brand-word">Foley<span>Stream</span></span>
+        </a>
+        <nav class="topnav" aria-label="Main">
+          <a href="#demos">Demos</a>
+          <a href="#streaming">Method</a>
+          <a href="#results">Results</a>
+          <a href="#cite">Cite</a>
+          <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to light mode" hidden>
+            <svg class="i-moon" aria-hidden="true"><use href="#i-moon" /></svg>
+            <svg class="i-sun" aria-hidden="true"><use href="#i-sun" /></svg>
+          </button>
+          <a class="btn small" data-link="paper" href="#" target="_blank" rel="noopener noreferrer"
+            ><svg aria-hidden="true"><use href="#i-paper" /></svg>Paper</a
+          >
+          <a class="btn small dark" data-link="code" href="#" target="_blank" rel="noopener noreferrer"
+            ><svg aria-hidden="true"><use href="#i-code" /></svg>Code</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="toc" aria-label="Contents">
+        <p>Contents</p>
+        <ol>
+          <li><a href="#demos">Listen first</a></li>
+          <li><a href="#why">Why streaming Foley</a></li>
+          <li><a href="#streaming">Chunk by chunk</a></li>
+          <li><a href="#cache">Multi-Modal Caching</a></li>
+          <li><a href="#training">Causal training</a></li>
+          <li><a href="#tts">Test-time scaling</a></li>
+          <li><a href="#results">Long-video results</a></li>
+          <li><a href="#world-models">With video world models</a></li>
+          <li><a href="#ablation">Ablation</a></li>
+          <li><a href="#cite">Citation</a></li>
+        </ol>
+      </aside>
+
+      <main id="main">
+        <header class="article-head wide" id="top">
+          <h1>
+            <span class="title-logo">
+              <span class="eq eq-lg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="title-word">Foley<span>Stream</span></span>
+            </span>
+            <span class="title-text">Real-Time Streaming Audio Generation for Long Videos</span>
+          </h1>
+          <p class="tagline">
+            Causal, chunk-by-chunk Foley sound that keeps pace with streaming video and with the
+            world models that generate it.
+          </p>
+          <p class="authors">
+            <span class="au">Mengmeng Ge<sup>1,*</sup>,</span>
+            <span class="au">Takashi Isobe<sup>1,*,†</sup>,</span>
+            <span class="au">Weinong Wang<sup>2</sup>,</span>
+            <span class="au">Dong Zhou<sup>1</sup>,</span>
+            <span class="au">Dong Li<sup>1</sup>,</span>
+            <span class="au">Emad Barsoum<sup>1</sup></span>
+          </p>
+          <p class="affils">
+            <span><sup>1</sup>Advanced Micro Devices, Inc.</span>
+            <span><sup>2</sup>Xi’an Jiaotong University</span>
+            <span class="note"><sup>*</sup>Equal contribution</span>
+            <span class="note"><sup>†</sup>Corresponding author</span>
+          </p>
+          <div class="actions">
+            <a class="btn" data-link="paper" href="#" target="_blank" rel="noopener noreferrer"
+              ><svg aria-hidden="true"><use href="#i-paper" /></svg>Paper</a
+            >
+            <a class="btn dark" data-link="code" href="#" target="_blank" rel="noopener noreferrer"
+              ><svg aria-hidden="true"><use href="#i-code" /></svg>Code</a
+            >
+            <a class="btn" href="#demos"><svg aria-hidden="true"><use href="#i-film" /></svg>Demos</a>
+            <a class="btn" href="#cite"><svg aria-hidden="true"><use href="#i-quote" /></svg>BibTeX</a>
+          </div>
+        </header>
+
+        <section class="wide demos" id="demos" aria-labelledby="demos-title">
+          <h2 class="visually-hidden" id="demos-title">Demos</h2>
+          <p class="sound-hint">
+            <svg aria-hidden="true"><use href="#i-sound" /></svg>
+            Turn your sound on. Every sound in these clips was generated by FoleyStream from the
+            video, one-second chunk at a time.
+          </p>
+          <div class="player-wrap">
+            <div class="player" id="player">
+              <video
+                id="feature-video"
+                controls
+                playsinline
+                preload="metadata"
+                poster="assets/posters/street-fight.jpg"
+                src="assets/videos/street-fight.mp4"
+              ></video>
+              <button class="play-overlay" type="button" id="play-overlay" aria-label="Play with sound">
+                <span class="play-bubble"><svg aria-hidden="true"><use href="#i-play" /></svg></span>
+                <span class="play-label">Play with sound</span>
+              </button>
+            </div>
+            <div class="spectro" id="spectro" hidden>
+              <canvas id="spectro-canvas" aria-label="Live spectrogram of the generated audio"></canvas>
+              <span class="spectro-label">Live spectrogram · generated audio</span>
+              <span class="spectro-axis">40 Hz–16 kHz · log</span>
+              <span class="spectro-idle" id="spectro-idle">Press play to watch the generated audio unfold</span>
+            </div>
+          </div>
+          <div class="case-info" aria-live="polite">
+            <div>
+              <h3 id="case-title">Street fight</h3>
+              <p class="case-meta" id="case-meta">Fighting game · 37 s</p>
+            </div>
+            <p class="case-desc" id="case-desc"></p>
+            <span class="case-count" id="case-count">1 / 10</span>
+          </div>
+          <div class="rail" id="rail" role="list" aria-label="Demo cases"></div>
+          <p class="rail-note" id="rail-note"></p>
+        </section>
+
+        <section class="summary" id="abstract" aria-label="Summary">
+          <ol class="stepper">
+            <li class="step problem">
+              <span class="step-label">The problem</span>
+              Video-to-audio (V2A) models synthesize Foley offline, with bidirectional diffusion over a
+              fully observed clip. On streaming video they must wait for the whole window. On long
+              video they miss visual onsets, and splitting the video breaks acoustic continuity.
+            </li>
+            <li class="step model">
+              <span class="step-label">The model</span>
+              <strong>FoleyStream</strong> restructures a pretrained bidirectional V2A model into a
+              chunk-level causal generator. Multi-Modal Caching keeps separate audio and visual
+              histories, and an Audio-Visual Alignment Loss supervises semantics and timing. Each
+              one-second chunk takes four denoising steps.
+            </li>
+            <li class="step result">
+              <span class="step-label">The result</span>
+              On 30–60 s videos, FoleyStream with test-time scaling is best on every quality metric
+              against MMAudio, ThinkSound and HunyuanVideo-Foley, cutting DeSync from 0.55 to
+              <strong>0.45</strong> and lifting MOS-Q from 3.42 to <strong>4.15</strong>. It also
+              plugs into causal video models such as LongLive and SVI.
+            </li>
+          </ol>
+          <div class="stats">
+            <div class="stat">
+              <b>1 s</b>
+              <span>per audio chunk. Generation starts as soon as the first visual chunk arrives.</span>
+            </div>
+            <div class="stat">
+              <b>4 steps</b>
+              <span>per chunk, with classifier-free guidance distilled into the model.</span>
+            </div>
+            <div class="stat">
+              <b>0.45</b>
+              <span>DeSync, the lowest of all models tested (HunyuanVideo-Foley: 0.55).</span>
+            </div>
+            <div class="stat">
+              <b>~4×</b>
+              <span>faster than HunyuanVideo-Foley at the same 5.31B size (3.8 s vs 15.1 s).</span>
+            </div>
+          </div>
+        </section>
+
+        <noscript>
+          <p class="noscript">
+            The demo player, animations and charts on this page need JavaScript. The videos, figures and
+            tables below still hold every result.
+          </p>
+        </noscript>
+
+        <section id="why" aria-labelledby="why-title">
+          <h2 id="why-title">Offline Foley breaks on long, streaming video</h2>
+          <p>
+            Sounds such as footsteps and impacts are tied to visual events in both meaning and timing.
+            For a long video stream, they need to stay acoustically continuous while following every
+            new action and scene. Bidirectional V2A models
+            <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a> were built for
+            short clips that are fully observed, which leads to three problems on streams:
+          </p>
+          <ul class="points">
+            <li>
+              <strong>Latency.</strong> Buffering a complete visual window before generating anything
+              delays acoustic feedback for each new event.
+            </li>
+            <li>
+              <strong>Long-horizon consistency.</strong> Generating each segment without its audiovisual
+              history causes abrupt changes in sound. A running machine that is briefly occluded should
+              not fall silent.
+            </li>
+            <li>
+              <strong>Audiovisual alignment.</strong> Short context and chunk boundaries can hide event
+              semantics and onset cues, so timing and meaning must be learned explicitly.
+            </li>
+          </ul>
+          <figure class="wide">
+            <button class="fig-img zoomable" type="button" aria-label="Enlarge figure 1">
+              <img
+                src="assets/figures/fig1_teaser.jpg"
+                width="1670"
+                height="742"
+                loading="lazy"
+                alt="Comparison of causal FoleyStream, a bidirectional model on the full sequence, and a bidirectional model on split segments, with spectrograms for a motorcycle, jump and shooting sequence."
+              />
+            </button>
+            <figcaption>
+              <b>Long-video V2A, three ways.</b> (a) FoleyStream synthesizes audio chunks while visual
+              chunks stream in, producing continuous audio that is aligned with visual onsets. (b) A
+              bidirectional model (HunyuanVideo-Foley <a class="cite" href="#ref-1">[1]</a>) run on the
+              full sequence misses specific onsets such as the jump and the shots. (c) Splitting the
+              video into segments breaks continuity during sustained events such as riding and firing.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="streaming" aria-labelledby="streaming-title">
+          <h2 id="streaming-title">Audio that keeps pace with the video</h2>
+          <p>
+            FoleyStream starts generating as soon as the first one-second visual chunk is available.
+            Each new chunk attends to the cached audio and visual history instead of waiting for the
+            future. A bidirectional model needs the whole clip before it can produce anything. Press
+            play to compare the two on eight seconds of one of our demos. Turn on sound to hear
+            FoleyStream’s output as it would be emitted.
+          </p>
+          <figure class="wide" aria-labelledby="stream-caption">
+            <div class="fig-panel stream" id="stream">
+              <div class="stream-head">
+                <div class="clock">
+                  <span class="eyebrow">Video received</span>
+                  <b id="st-clock">0.0 s</b>
+                </div>
+                <div class="stream-controls">
+                  <button class="btn small" type="button" id="st-sound" aria-pressed="false">
+                    <svg class="ic-off" aria-hidden="true"><use href="#i-mute" /></svg
+                    ><svg class="ic-on" aria-hidden="true"><use href="#i-sound" /></svg
+                    ><span>Sound off</span>
+                  </button>
+                  <button class="btn small dark" type="button" id="st-play">
+                    <svg aria-hidden="true"><use href="#i-play" /></svg><span>Play</span>
+                  </button>
+                  <button class="btn small" type="button" id="st-replay">
+                    <svg aria-hidden="true"><use href="#i-replay" /></svg>Replay
+                  </button>
+                </div>
+              </div>
+              <div class="scroll-x">
+                <div class="stream-body">
+                  <div class="lane" data-lane="causal">
+                    <div class="lane-label">
+                      <strong>FoleyStream</strong>
+                      <span>causal, chunk-level</span>
+                      <span class="lane-stat" id="st-causal-stat">Audio out: 0.0 s</span>
+                    </div>
+                    <div class="track" id="st-causal"></div>
+                  </div>
+                  <div class="lane" data-lane="offline">
+                    <div class="lane-label">
+                      <strong>Bidirectional V2A</strong>
+                      <span>offline, full clip</span>
+                      <span class="lane-stat" id="st-offline-stat">Audio out: 0.0 s</span>
+                    </div>
+                    <div class="track" id="st-offline"></div>
+                  </div>
+                  <div class="lane axis-lane">
+                    <div></div>
+                    <div class="axis" id="st-axis"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="stream-legend">
+                <span><i class="lg-vis"></i>Visual chunk v<sup>k</sup></span>
+                <span><i class="lg-aud"></i>Generated audio chunk a<sup>k</sup></span>
+                <span><i class="lg-cache"></i>Multi-Modal Cache (last L = 5 chunks)</span>
+                <span><i class="lg-gen"></i>Newest chunk, conditioned on the cache</span>
+              </div>
+              <audio id="st-audio" preload="none" src="assets/audio/street-fight-segment.m4a"></audio>
+            </div>
+            <figcaption id="stream-caption">
+              Real frames and the real generated-audio envelope from the <i>street fight</i> demo
+              (12–20 s). The decoder holds back the last 0.12 s of each chunk until the next one arrives,
+              so FoleyStream’s audio starts at about 1.12 s and then flows continuously. The offline lane
+              is schematic: its audio can only begin after the clip ends.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="cache" aria-labelledby="cache-title">
+          <h2 id="cache-title">Two memories: what it heard, and what it saw</h2>
+          <p>
+            Starting from the pretrained multimodal diffusion transformer of HunyuanVideo-Foley
+            <a class="cite" href="#ref-1">[1]</a>, we coordinate attention, positional encoding and
+            temporal aggregation for causal generation. Chunk-level masks limit audio self-attention and
+            joint audiovisual attention to the current chunk and its history. Audio and visual RoPE
+            indices share one timeline, and chunk-dependent noise conditioning separates history from the
+            chunk being denoised.
+          </p>
+          <p>
+            <strong>Multi-Modal Caching</strong> keeps two complementary histories. The audio cache
+            preserves acoustic continuity and sound identity. The visual cache keeps earlier motion and
+            interaction cues that may be missing from the current frames. Together they let the model
+            tell the continuation of an ongoing event from the onset of a new one. At every step the
+            audio cache is re-encoded with the current visual input, and both caches keep the most recent
+            <i>L</i> = 5 chunks.
+          </p>
+          <figure>
+            <button class="fig-img zoomable narrow-fig" type="button" aria-label="Enlarge figure 3">
+              <img
+                src="assets/figures/fig3_mmcache.jpg"
+                width="1276"
+                height="722"
+                loading="lazy"
+                alt="Multi-Modal Caching: cached visual chunks and recached audio chunks inside a local attention window feed the generation of the current audio chunk."
+              />
+            </button>
+            <figcaption>
+              <b>Multi-Modal Caching.</b> Cached visual chunks and re-cached audio chunks inside a local
+              attention window condition the current audio chunk, without recomputing the full history.
+            </figcaption>
+          </figure>
+          <div class="callout">
+            <div class="callout-text">
+              <span class="eyebrow">When the evidence leaves the frame</span>
+              <p>
+                A hiker walks through snow, then the camera tilts up and the feet leave the frame.
+                Without MMCache, the footstep transients fade or disappear. With it, FoleyStream keeps the
+                rhythm going because it remembers both what it saw and what it played.
+              </p>
+            </div>
+            <button class="fig-img zoomable" type="button" aria-label="Enlarge figure 6">
+              <img
+                src="assets/figures/fig6_ablation.jpg"
+                width="1414"
+                height="857"
+                loading="lazy"
+                alt="Spectrograms of footsteps in snow with and without Multi-Modal Caching; without it the footsteps fade once the feet leave the frame."
+              />
+            </button>
+          </div>
+          <details class="fold">
+            <summary>Streaming encoders and decoder details</summary>
+            <ul class="points">
+              <li>
+                <strong>Semantics:</strong> SigLIP 2 <a class="cite" href="#ref-10">[10]</a> encodes each
+                frame independently.
+              </li>
+              <li>
+                <strong>Timing:</strong> Synchformer <a class="cite" href="#ref-9">[9]</a> reads a 1.28 s
+                window: the current one-second chunk plus the last 0.28 s of the previous chunk, so it can
+                see motion across the boundary.
+              </li>
+              <li>
+                <strong>Decoding:</strong> the convolutional DAC-VAE decoder needs a little future context.
+                Each chunk is decoded together with the previous one, and its final 0.12 s is held back
+                until the next chunk arrives. The streamed waveform matches whole-clip decoding.
+              </li>
+            </ul>
+          </details>
+        </section>
+
+        <section id="training" aria-labelledby="training-title">
+          <h2 id="training-title">Inheriting acoustic priors in three stages</h2>
+          <p>
+            Training moves the pretrained priors into a few-step causal model and closes the gap between
+            training and autoregressive inference <a class="cite" href="#ref-11">[11]</a>. All three
+            stages use 100K audio-video-text samples from VGGSound
+            <a class="cite" href="#ref-12">[12]</a>, at 24 fps video and 48 kHz audio.
+          </p>
+          <ol class="stage-cards">
+            <li class="stage">
+              <span class="stage-num">1</span>
+              <h3>Causal fine-tuning</h3>
+              <p>
+                Chunk-wise flow matching from the bidirectional weights. The audio history is perturbed
+                with noise and sometimes dropped, so the model stays robust to imperfect or missing
+                history.
+              </p>
+              <span class="stage-meta">50K iterations · L<sub>FM</sub></span>
+            </li>
+            <li class="stage">
+              <span class="stage-num">2</span>
+              <h3>Consistency distillation</h3>
+              <p>
+                A frozen causal teacher takes one guided Euler step; the student matches an EMA target.
+                Guidance is distilled in, giving four steps without separate CFG passes.
+              </p>
+              <span class="stage-meta">20K iterations · L<sub>CD</sub></span>
+            </li>
+            <li class="stage">
+              <span class="stage-num">3</span>
+              <h3>Distribution matching with self-rollout</h3>
+              <p>
+                DMD2 <a class="cite" href="#ref-7">[7]</a> against the original bidirectional teacher,
+                while the student rolls out on its own history <a class="cite" href="#ref-6">[6]</a>.
+                The alignment losses are added here.
+              </p>
+              <span class="stage-meta">20K iterations · L<sub>DMD</sub> + 0.1 L<sub>sem</sub> + 0.1 L<sub>temp</sub></span>
+            </li>
+          </ol>
+          <figure class="wide">
+            <button class="fig-img zoomable" type="button" aria-label="Enlarge figure 2">
+              <img
+                src="assets/figures/fig2_overview.jpg"
+                width="1634"
+                height="843"
+                loading="lazy"
+                alt="FoleyStream overview: causal inference with streaming visual chunks from a causal video model, and the three training stages."
+              />
+            </button>
+            <figcaption>
+              <b>Overview.</b> (a) A dual-device asynchronous pipeline pairs FoleyStream with a causal
+              video model, and test-time scaling uses the spare compute to improve audio quality. Training
+              runs in three stages: (b) causal fine-tuning, (c) consistency distillation, and (d)
+              distribution matching with self-rollout plus the Audio-Visual Alignment Loss.
+            </figcaption>
+          </figure>
+          <h3 class="sub-head">Audio-Visual Alignment Loss</h3>
+          <p>
+            Distribution matching reproduces the teacher’s audio distribution, but it does not check when
+            or what each sound is. Two extra terms supervise exactly that.
+          </p>
+          <div class="facet-grid two">
+            <div class="facet">
+              <span class="eyebrow">Semantic · L<sub>sem</sub></span>
+              <p>
+                The negative ImageBind <a class="cite" href="#ref-8">[8]</a> score between the full
+                generated clip and its frames. Sounds should match the actions, objects and scene, for
+                example wood or metal under a hammer.
+              </p>
+            </div>
+            <div class="facet">
+              <span class="eyebrow">Temporal · L<sub>temp</sub></span>
+              <p>
+                Synchformer’s 21-way offset classifier becomes a regression head trained on offsets in
+                [−0.5, 0.5] s. Its predicted offset on each generated chunk is pushed toward zero, so
+                larger timing errors cost more.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="tts" aria-labelledby="tts-title">
+          <h2 id="tts-title">Turning idle GPU time into better sound</h2>
+          <p>
+            Causal video models usually produce silent video. FoleyStream adds the soundtrack through a
+            dual-device asynchronous pipeline: while the video model renders chunk <i>k</i>+1,
+            FoleyStream generates audio for chunk <i>k</i>. Audio generation is about 8× faster than
+            video generation in our setup, so the audio device would mostly sit idle.
+          </p>
+          <p>
+            <strong>Test-time scaling</strong> spends that slack. For each visual chunk, FoleyStream
+            generates <i>M</i> = 4 candidates in parallel from the same history, scores them with an
+            audiovisual reward, and emits the best. The winner becomes part of the audio history.
+          </p>
+          <p class="formula" aria-label="R equals one half of S IB plus one minus normalized offset">
+            <var>R</var>(<var>v</var><sup>k</sup>, <var>a</var><sup>k</sup><sub>m</sub>) =
+            ½ [ <var>S</var><sub>IB</sub>(<var>v</var><sup>k</sup>, <var>a</var><sup>k</sup><sub>m</sub>)
+            + 1 − Δ<var>T̃</var>(<var>v</var><sup>k</sup>, <var>a</var><sup>k</sup><sub>m</sub>) ]
+          </p>
+          <figure class="wide" aria-labelledby="tts-caption">
+            <div class="fig-panel tts" id="tts-panel" data-mode="its">
+              <div class="tts-head">
+                <div class="seg" role="group" aria-label="Audio sampling mode">
+                  <button type="button" data-mode="single" aria-pressed="false">One sample per chunk</button>
+                  <button type="button" data-mode="its" aria-pressed="true">Best of M = 4</button>
+                </div>
+                <p class="tts-note" id="tts-note"></p>
+              </div>
+              <div class="scroll-x">
+                <div class="tts-body" id="tts-body"></div>
+              </div>
+            </div>
+            <figcaption id="tts-caption">
+              Schematic of the dual-device pipeline; bar widths are illustrative and use the ≈8× speed gap.
+              Audio for chunk <i>k</i> is always ready before chunk <i>k</i>+1 finishes rendering, so
+              test-time scaling adds no end-to-end latency.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="results" aria-labelledby="results-title">
+          <h2 id="results-title">Better sync and better sound on 30–60 s videos</h2>
+          <p>
+            We evaluate on 200 YouTube videos of 30 to 60 seconds that cover gaming, indoor and outdoor
+            scenes with multiple visual events. Each video is split into chunks that are fed in
+            sequentially to simulate a stream. Following HunyuanVideo-Foley, we report IS for audio
+            quality, IB-Score for semantic alignment, DeSync for temporal alignment, CLAP
+            <a class="cite" href="#ref-13">[13]</a> for text-audio alignment, and human MOS for quality
+            (Q), semantics (S) and timing (T).
+          </p>
+          <div class="legend" id="chart-legend">
+            <span><i class="sw-its"></i>FoleyStream + ITS</span>
+            <span><i class="sw-ours"></i>FoleyStream</span>
+            <span><i class="sw-base"></i>Bidirectional baselines</span>
+            <span class="note">ITS = inference-time scaling</span>
+          </div>
+          <div class="facet-grid charts wide" id="charts"></div>
+          <ul class="points">
+            <li>
+              Even <strong>without test-time scaling</strong>, FoleyStream has the best IB-Score, DeSync,
+              CLAP and all three MOS scores.
+            </li>
+            <li>
+              With four steps and a sliding local window, it takes <strong>3.8 s</strong> versus 15.1 s
+              for its 50-step bidirectional base, HunyuanVideo-Foley, at the same 5.31B parameters.
+            </li>
+            <li>
+              ITS raises every score further. Its extra runtime runs on the otherwise idle audio device
+              when FoleyStream is paired with a video model.
+            </li>
+          </ul>
+          <details class="fold">
+            <summary>Exact numbers (Table 1)</summary>
+            <div class="table-wrap">
+              <table class="data">
+                <thead>
+                  <tr>
+                    <th>Method</th>
+                    <th class="num">IS ↑</th>
+                    <th class="num">IB ↑</th>
+                    <th class="num">DeSync ↓</th>
+                    <th class="num">CLAP ↑</th>
+                    <th class="num">MOS-Q ↑</th>
+                    <th class="num">MOS-S ↑</th>
+                    <th class="num">MOS-T ↑</th>
+                    <th class="num">Params</th>
+                    <th class="num">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>MMAudio-L <a class="cite" href="#ref-2">[2]</a></th>
+                    <td class="num">17.19</td>
+                    <td class="num">0.30</td>
+                    <td class="num">0.51</td>
+                    <td class="num">0.23</td>
+                    <td class="num">3.28±0.91</td>
+                    <td class="num">3.04±0.79</td>
+                    <td class="num">3.15±0.85</td>
+                    <td class="num">1.03B</td>
+                    <td class="num">3.2 s</td>
+                  </tr>
+                  <tr>
+                    <th>ThinkSound (w/ CoT) <a class="cite" href="#ref-3">[3]</a></th>
+                    <td class="num">11.83</td>
+                    <td class="num">0.26</td>
+                    <td class="num">0.57</td>
+                    <td class="num">0.19</td>
+                    <td class="num">3.02±0.85</td>
+                    <td class="num">3.32±0.74</td>
+                    <td class="num">3.26±0.80</td>
+                    <td class="num">1.3B</td>
+                    <td class="num">2.8 s</td>
+                  </tr>
+                  <tr>
+                    <th>HunyuanVideo-Foley <a class="cite" href="#ref-1">[1]</a></th>
+                    <td class="num">15.06</td>
+                    <td class="num">0.34</td>
+                    <td class="num">0.55</td>
+                    <td class="num">0.22</td>
+                    <td class="num">3.42±0.97</td>
+                    <td class="num">3.65±0.81</td>
+                    <td class="num">3.54±0.83</td>
+                    <td class="num">5.31B</td>
+                    <td class="num">15.1 s</td>
+                  </tr>
+                  <tr class="ours">
+                    <th>FoleyStream (w/o ITS)</th>
+                    <td class="num">16.81</td>
+                    <td class="num">0.37</td>
+                    <td class="num">0.47</td>
+                    <td class="num">0.24</td>
+                    <td class="num">4.07±0.94</td>
+                    <td class="num">4.28±0.63</td>
+                    <td class="num">4.21±0.73</td>
+                    <td class="num">5.31B</td>
+                    <td class="num">3.8 s</td>
+                  </tr>
+                  <tr class="ours">
+                    <th>FoleyStream (w/ ITS)</th>
+                    <td class="num best">17.35</td>
+                    <td class="num best">0.38</td>
+                    <td class="num best">0.45</td>
+                    <td class="num best">0.25</td>
+                    <td class="num best">4.15±0.88</td>
+                    <td class="num best">4.37±0.68</td>
+                    <td class="num best">4.30±0.71</td>
+                    <td class="num">5.31B</td>
+                    <td class="num">15.2 s</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <h3 class="sub-head">Sharper onsets, cleaner silences</h3>
+          <p>
+            FoleyStream’s spectrograms show sharp vertical transients that line up with visual onsets
+            (dashed lines). HunyuanVideo-Foley and MMAudio smear energy across time, which blurs timing
+            and muffles the sound. In dense scenes FoleyStream produces richer runs of closely spaced
+            transients, and it leaks less energy into silent intervals than ThinkSound.
+          </p>
+          <figure class="wide">
+            <button class="fig-img zoomable" type="button" aria-label="Enlarge figure 4">
+              <img
+                src="assets/figures/fig4_comparison.jpg"
+                width="1588"
+                height="812"
+                loading="lazy"
+                alt="Spectrogram comparison on a game video and an egocentric video between FoleyStream, HunyuanVideo-Foley, MMAudio and ThinkSound."
+              />
+            </button>
+            <figcaption>
+              <b>Qualitative comparison on 30-second real-world videos.</b> (a) A game clip with running and
+              a clash with multiple monsters. (b) An egocentric clip with placing, pouring, squeezing,
+              drawing and shaking.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="world-models" aria-labelledby="wm-title">
+          <h2 id="wm-title">A soundtrack for causal video world models</h2>
+          <p>
+            We plug FoleyStream into two causal video models, LongLive
+            <a class="cite" href="#ref-4">[4]</a> and Stable Video Infinity
+            <a class="cite" href="#ref-5">[5]</a>, as their video-to-audio branch. It takes each visual
+            chunk as soon as the video model produces it and returns the matching audio chunk, so sound
+            and picture are generated online together. Over 30 seconds, it keeps better timing and
+            continuity than the offline models, from a car explosion to the slicing of a steak.
+          </p>
+          <figure class="wide">
+            <button class="fig-img zoomable" type="button" aria-label="Enlarge figure 5">
+              <img
+                src="assets/figures/fig5_world_models.jpg"
+                width="1506"
+                height="800"
+                loading="lazy"
+                alt="Spectrogram comparison of V2A models attached to LongLive and SVI video generation pipelines."
+              />
+            </button>
+            <figcaption>
+              <b>V2A models attached to two visual world-model pipelines.</b> (a) LongLive: drive, explode,
+              get out, run away. (b) SVI: sprinkle parsley, cut steak, pour red wine, fork steak.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section id="ablation" aria-labelledby="ablation-title">
+          <h2 id="ablation-title">Every component pulls its weight</h2>
+          <p>
+            Removing any component lowers every metric. Without MMCache the model sees only the current
+            chunk and loses the most. Dropping L<sub>sem</sub> mainly hurts semantic consistency, and
+            dropping L<sub>temp</sub> mainly hurts timing.
+          </p>
+          <div class="table-wrap">
+            <table class="data">
+              <thead>
+                <tr>
+                  <th>Variant</th>
+                  <th class="num">IS ↑</th>
+                  <th class="num">IB ↑</th>
+                  <th class="num">DeSync ↓</th>
+                  <th class="num">CLAP ↑</th>
+                  <th class="num">MOS-Q ↑</th>
+                  <th class="num">MOS-S ↑</th>
+                  <th class="num">MOS-T ↑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>w/o MMCache</th>
+                  <td class="num">15.97</td>
+                  <td class="num">0.34</td>
+                  <td class="num">0.53</td>
+                  <td class="num">0.22</td>
+                  <td class="num">3.73±0.81</td>
+                  <td class="num">3.77±0.64</td>
+                  <td class="num">3.68±0.74</td>
+                </tr>
+                <tr>
+                  <th>w/o L<sub>sem</sub></th>
+                  <td class="num">16.24</td>
+                  <td class="num">0.35</td>
+                  <td class="num">0.49</td>
+                  <td class="num">0.23</td>
+                  <td class="num">3.95±0.86</td>
+                  <td class="num">4.15±0.69</td>
+                  <td class="num">4.09±0.78</td>
+                </tr>
+                <tr>
+                  <th>w/o L<sub>temp</sub></th>
+                  <td class="num">15.85</td>
+                  <td class="num">0.36</td>
+                  <td class="num">0.51</td>
+                  <td class="num">0.23</td>
+                  <td class="num">3.81±0.81</td>
+                  <td class="num">4.02±0.61</td>
+                  <td class="num">4.03±0.82</td>
+                </tr>
+                <tr class="ours">
+                  <th>FoleyStream (full)</th>
+                  <td class="num best">17.35</td>
+                  <td class="num best">0.38</td>
+                  <td class="num best">0.45</td>
+                  <td class="num best">0.25</td>
+                  <td class="num best">4.15±0.88</td>
+                  <td class="num best">4.37±0.68</td>
+                  <td class="num best">4.30±0.71</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="cite" aria-labelledby="cite-title">
+          <h2 id="cite-title">Citation</h2>
+          <div class="codeblock">
+            <pre><code id="bibtex">@article{ge2026foleystream,
+  title={FoleyStream: Real-Time Streaming Audio Generation for Long Videos},
+  author={Ge, Mengmeng and Isobe, Takashi and Wang, Weinong and Zhou, Dong and Li, Dong and Barsoum, Emad},
+  journal={arXiv preprint},
+  year={2026}
+}</code></pre>
+            <button class="btn small copy" type="button" data-copy="bibtex">
+              <svg class="ic-copy" aria-hidden="true"><use href="#i-copy" /></svg
+              ><svg class="ic-done" aria-hidden="true"><use href="#i-check" /></svg><span>Copy</span>
+            </button>
+          </div>
+        </section>
+
+        <section id="refs" class="refs" aria-labelledby="refs-title">
+          <h2 id="refs-title">References</h2>
+          <ol>
+            <li id="ref-1">
+              S. Shan et al. HunyuanVideo-Foley: Multimodal diffusion with representation alignment for
+              high-fidelity Foley audio generation. arXiv:2508.16930, 2025.
+            </li>
+            <li id="ref-2">
+              H. K. Cheng et al. MMAudio: Taming multimodal joint training for high-quality video-to-audio
+              synthesis. CVPR, 2025.
+            </li>
+            <li id="ref-3">
+              H. Liu et al. ThinkSound: Chain-of-thought reasoning in multimodal LLMs for audio generation
+              and editing. 2025.
+            </li>
+            <li id="ref-4">S. Yang et al. LongLive: Real-time interactive long video generation. arXiv:2509.22622, 2025.</li>
+            <li id="ref-5">
+              W. Li et al. Stable Video Infinity: Infinite-length video generation with error recycling.
+              arXiv:2510.09212, 2025.
+            </li>
+            <li id="ref-6">
+              X. Huang et al. Self Forcing: Bridging the train-test gap in autoregressive video diffusion.
+              arXiv:2506.08009, 2025.
+            </li>
+            <li id="ref-7">
+              T. Yin et al. Improved distribution matching distillation for fast image synthesis. NeurIPS,
+              2024.
+            </li>
+            <li id="ref-8">R. Girdhar et al. ImageBind: One embedding space to bind them all. CVPR, 2023.</li>
+            <li id="ref-9">V. Iashin et al. Synchformer: Efficient synchronization from sparse cues. ICASSP, 2024.</li>
+            <li id="ref-10">
+              M. Tschannen et al. SigLIP 2: Multilingual vision-language encoders with improved semantic
+              understanding, localization, and dense features. arXiv:2502.14786, 2025.
+            </li>
+            <li id="ref-11">
+              M. Zhao et al. Causal Forcing++: Scalable few-step autoregressive diffusion distillation for
+              real-time interactive video generation. arXiv:2605.15141, 2026.
+            </li>
+            <li id="ref-12">H. Chen et al. VGGSound: A large-scale audio-visual dataset. ICASSP, 2020.</li>
+            <li id="ref-13">
+              Y. Wu et al. Large-scale contrastive language-audio pretraining with feature fusion and
+              keyword-to-caption augmentation. ICASSP, 2023.
+            </li>
+          </ol>
+        </section>
+
+        <footer class="foot">
+          <p>
+            © 2026 the FoleyStream authors. Page design inspired by
+            <a href="https://liulixinkerry.github.io/WAMJET/" target="_blank" rel="noopener noreferrer">WAMJET</a>.
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <dialog class="lightbox" id="lightbox" aria-label="Enlarged figure">
+      <button class="lightbox-close" type="button" aria-label="Close">
+        <svg aria-hidden="true"><use href="#i-close" /></svg>
+      </button>
+      <img id="lightbox-img" alt="" />
+    </dialog>
+
+    <script src="script.js"></script>
+  </body>
+</html>
