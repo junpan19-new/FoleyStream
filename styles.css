@@ -351,7 +351,7 @@ svg {
   top: 104px;
   align-self: start;
   width: 184px;
-  margin-top: 1180px;
+  margin-top: 1863px;
   font-size: 13px;
   line-height: 1.4;
 }
@@ -556,6 +556,36 @@ h1 {
   font: 500 14px var(--sans);
   letter-spacing: 0.01em;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* Overview video: the poster carries the title, so the play button sits low. */
+.overview {
+  margin-top: 40px;
+}
+.overview-play {
+  flex-direction: row;
+  align-items: flex-end;
+  padding-bottom: 4.5%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.66), rgba(0, 0, 0, 0) 40%);
+}
+.overview-play .play-bubble {
+  width: 58px;
+  height: 58px;
+}
+.overview-play .play-bubble svg {
+  width: 26px;
+  height: 26px;
+  margin-left: 3px;
+}
+.overview-play .play-label {
+  margin-bottom: 19px;
+  font-size: 15px;
+}
+.overview-note {
+  margin: 12px 2px 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
 }
 .spectro {
   position: relative;
@@ -1815,6 +1845,23 @@ table.data tr.ours th {
   .play-bubble {
     width: 62px;
     height: 62px;
+  }
+  .overview-play {
+    gap: 10px;
+    padding-bottom: 2.5%;
+  }
+  .overview-play .play-bubble {
+    width: 40px;
+    height: 40px;
+  }
+  .overview-play .play-bubble svg {
+    width: 18px;
+    height: 18px;
+    margin-left: 2px;
+  }
+  .overview-play .play-label {
+    margin-bottom: 11px;
+    font-size: 13px;
   }
   .spectro-axis {
     display: none;

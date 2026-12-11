@@ -376,6 +376,34 @@ class LiveSpectrogram {
 }
 
 /**
+ * 首页概览视频：封面播放按钮、播完后的 “再看一遍”，并保证它与页面上其他视频不会同时出声。
+ */
+function initOverview() {
+  const video = $('#overview-video');
+  const overlay = $('#overview-overlay');
+  if (!video || !overlay) return;
+  const label = $('.play-label', overlay);
+  const others = $$('video').filter((v) => v !== video);
+  video.controls = false;
+
+  overlay.addEventListener('click', () => {
+    overlay.hidden = true;
+    video.play().catch(() => (overlay.hidden = false));
+  });
+  video.addEventListener('play', () => {
+    overlay.hidden = true;
+    video.controls = true;
+    for (const v of others) v.pause();
+  });
+  video.addEventListener('ended', () => {
+    label.textContent = 'Watch again';
+    video.controls = false;
+    overlay.hidden = false;
+  });
+  for (const v of others) v.addEventListener('play', () => video.pause());
+}
+
+/**
  * 案例画廊：主播放器、缩略图列表与 “播放下一个” 逻辑。
  */
 function initGallery() {
@@ -916,6 +944,7 @@ initLinks();
 initTheme();
 initTopbar();
 initToc();
+initOverview();
 initGallery();
 initStreamDemo();
 initTts();
