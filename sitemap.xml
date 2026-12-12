@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>https://junpan19-new.github.io/FoleyStream/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://junpan19-new.github.io/FoleyStream/assets/posters/overview.jpg</video:thumbnail_loc>
+      <video:title>FoleyStream overview</video:title>
+      <video:description>An 85-second narrated overview of FoleyStream: real-time streaming audio generation for long videos.</video:description>
+      <video:content_loc>https://junpan19-new.github.io/FoleyStream/assets/videos/overview.mp4</video:content_loc>
+      <video:duration>85</video:duration>
+    </video:video>
+  </url>
+</urlset>

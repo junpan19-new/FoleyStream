@@ -4,7 +4,7 @@
  * @type {{paper: string, code: string}}
  */
 const LINKS = {
-  paper: '',
+  paper: 'https://arxiv.org/abs/2612.12604',
   code: '',
 };
 
